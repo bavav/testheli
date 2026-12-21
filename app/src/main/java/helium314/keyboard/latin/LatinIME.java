@@ -943,6 +943,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputViewInternal(final boolean finishingInput) {
+        AiCompletion.INSTANCE.endSession(this);
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
@@ -1308,6 +1309,24 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void setSuggestedWords(SuggestedWords suggestedWords) {
+        applySuggestedWords(suggestedWords);
+        final boolean aiAllowed = isAiAllowed();
+        AiCompletion.INSTANCE.request(this, suggestedWords,
+                () -> mInputLogic.mConnection.hasSelection() ? null
+                        : mInputLogic.mConnection.getTextBeforeCursor(500, 0),
+                mRichImm.getCurrentSubtype().getLocale().toLanguageTag(), aiAllowed,
+                this::applySuggestedWords);
+    }
+
+    private boolean isAiAllowed() {
+        final SettingsValues settings = mSettings.getCurrent();
+        return hasSuggestionStripView() && onEvaluateInputViewShown()
+                && settings.mSuggestionsEnabled
+                && !settings.mInputAttributes.mIsPasswordField
+                && !settings.mIncognitoModeEnabled;
+    }
+
+    private void applySuggestedWords(SuggestedWords suggestedWords) {
         SettingsValues currentSettingsValues = mSettings.getCurrent();
         mInputLogic.setSuggestedWords(suggestedWords);
         // TODO: Modify this when we support suggestions with hard keyboard
@@ -1362,6 +1381,8 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(SuggestedWordInfo suggestionInfo) {
+        AiCompletion.INSTANCE.picked(this, mInputLogic.mConnection.getTextBeforeCursor(500, 0),
+                suggestionInfo, mInputLogic.mSuggestedWords);
         InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
@@ -1391,6 +1412,7 @@ public class LatinIME extends InputMethodService implements
         final SettingsValues currentSettings = mSettings.getCurrent();
         if (tryShowClipboardSuggestion()) {
             // clipboard suggestion has been set
+            AiCompletion.INSTANCE.cancel();
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)
                 mSuggestionStripView.setToolbarVisibility(false);
             return;
@@ -1441,6 +1463,9 @@ public class LatinIME extends InputMethodService implements
      * @param inputTransaction The transaction that has been executed.
      */
     private void updateStateAfterInputTransaction(final InputTransaction inputTransaction) {
+        // every key press goes through here, so the last typed letters are not lost before sending
+        AiCompletion.INSTANCE.observe(this, mInputLogic.mConnection.hasSelection() ? null
+                : mInputLogic.mConnection.getTextBeforeCursor(500, 0), isAiAllowed());
         switch (inputTransaction.getRequiredShiftUpdate()) {
             case InputTransaction.SHIFT_UPDATE_LATER -> mHandler.postUpdateShiftState();
             case InputTransaction.SHIFT_UPDATE_NOW -> mKeyboardSwitcher
