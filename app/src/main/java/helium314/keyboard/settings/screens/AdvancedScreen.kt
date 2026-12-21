@@ -82,7 +82,6 @@ fun AdvancedSettingsScreen(
         Settings.PREF_CUSTOM_CURRENCY_KEY,
         Settings.PREF_MORE_POPUP_KEYS,
         Settings.PREF_TIMESTAMP_FORMAT,
-        Settings.PREF_AI_SERVER_URL,
         SettingsWithoutKey.BACKUP_RESTORE,
         if (BuildConfig.DEBUG || prefs.getBoolean(DebugSettings.PREF_SHOW_DEBUG_SETTINGS, Defaults.PREF_SHOW_DEBUG_SETTINGS))
             SettingsWithoutKey.DEBUG_SETTINGS else null,
@@ -114,9 +113,6 @@ fun createAdvancedSettings(context: Context) = listOf(
             range = 100f..700f,
             description = { stringResource(R.string.abbreviation_unit_milliseconds, it.toString()) }
         )
-    },
-    Setting(context, Settings.PREF_AI_SERVER_URL, R.string.ai_server_url) { setting ->
-        TextInputPreference(setting, Defaults.PREF_AI_SERVER_URL, stringResource(R.string.ai_server_url_description))
     },
     Setting(context, Settings.PREF_SPACE_HORIZONTAL_SWIPE, R.string.show_horizontal_space_swipe) {
         val items = listOf(

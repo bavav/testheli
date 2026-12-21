@@ -1322,7 +1322,4 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
-    <string name="ai_server_url">AI completion server</string>
-    <string name="ai_server_url_description">Full address, e.g. http://192.168.1.10:8765/complete. Text before the cursor is sent there. Empty disables it.</string>
-    <string name="dot_letters">Show dots instead of letters</string>
 </resources>
