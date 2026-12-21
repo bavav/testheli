@@ -943,6 +943,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     void onFinishInputViewInternal(final boolean finishingInput) {
+        AiCompletion.INSTANCE.cancel();
         super.onFinishInputView(finishingInput);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
@@ -1308,6 +1309,20 @@ public class LatinIME extends InputMethodService implements
     }
 
     private void setSuggestedWords(SuggestedWords suggestedWords) {
+        applySuggestedWords(suggestedWords);
+        final SettingsValues settings = mSettings.getCurrent();
+        final boolean aiAllowed = hasSuggestionStripView() && onEvaluateInputViewShown()
+                && settings.mSuggestionsEnabled
+                && !settings.mInputAttributes.mIsPasswordField
+                && !settings.mIncognitoModeEnabled;
+        AiCompletion.INSTANCE.request(this, suggestedWords,
+                () -> mInputLogic.mConnection.hasSelection() ? null
+                        : mInputLogic.mConnection.getTextBeforeCursor(500, 0),
+                mRichImm.getCurrentSubtype().getLocale().toLanguageTag(), aiAllowed,
+                this::applySuggestedWords);
+    }
+
+    private void applySuggestedWords(SuggestedWords suggestedWords) {
         SettingsValues currentSettingsValues = mSettings.getCurrent();
         mInputLogic.setSuggestedWords(suggestedWords);
         // TODO: Modify this when we support suggestions with hard keyboard
@@ -1391,6 +1406,7 @@ public class LatinIME extends InputMethodService implements
         final SettingsValues currentSettings = mSettings.getCurrent();
         if (tryShowClipboardSuggestion()) {
             // clipboard suggestion has been set
+            AiCompletion.INSTANCE.cancel();
             if (hasSuggestionStripView() && currentSettings.mAutoHideToolbar)
                 mSuggestionStripView.setToolbarVisibility(false);
             return;
