@@ -33,7 +33,8 @@ object AiCompletion {
     private val feedbackSender = Executors.newSingleThreadExecutor()
     // one session per input view, so the server can tell which observations belong together
     private var session = UUID.randomUUID().toString()
-    private var loggingAllowed = false
+    var loggingAllowed = false
+        private set
     private var lastText = ""
 
     fun cancel() {
@@ -65,6 +66,8 @@ object AiCompletion {
     }
 
     fun endSession(context: Context) {
+        TouchModel.flush(context)
+        TouchModel.load(context)
         sendFinal(context)
         cancel()
         loggingAllowed = false
@@ -82,11 +85,11 @@ object AiCompletion {
             .put("strip", JSONArray(strip.suggestedWordInfoList.map { it.word })))
     }
 
-    private fun serverUrl(context: Context) =
+    fun serverUrl(context: Context) =
         context.prefs().getString(Settings.PREF_AI_SERVER_URL, "")?.trim().orEmpty()
 
-    private fun send(completeUrl: String, event: JSONObject) {
-        val url = completeUrl.removeSuffix("/complete") + "/feedback"
+    fun send(completeUrl: String, event: JSONObject, path: String = "/feedback") {
+        val url = completeUrl.removeSuffix("/complete") + path
         event.put("time", System.currentTimeMillis())
         feedbackSender.execute {
             var connection: HttpURLConnection? = null
@@ -101,6 +104,26 @@ object AiCompletion {
                 connection.responseCode
             } catch (e: Exception) {
                 Log.w(TAG, "feedback not sent: ${e.javaClass.simpleName}")
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+
+    /** Queued after the taps, so the answer already includes them. */
+    fun fetchZones(completeUrl: String, onAnswer: (String) -> Unit) {
+        val url = completeUrl.removeSuffix("/complete") + "/zones"
+        feedbackSender.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(url).openConnection() as HttpURLConnection
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                val answer = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                JSONObject(answer) // reject anything that is not JSON
+                main.post { onAnswer(answer) }
+            } catch (e: Exception) {
+                Log.w(TAG, "touch zones not received: ${e.javaClass.simpleName}")
             } finally {
                 connection?.disconnect()
             }
